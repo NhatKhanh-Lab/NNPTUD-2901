@@ -62,23 +62,45 @@ function renderPosts() {
 
       const rowClass = p.isDeleted ? "post-row-deleted" : "";
 
+      const softDeleteBtn = !p.isDeleted
+        ? `<button class="btn btn-sm btn-outline-warning" data-action="soft-delete-post" data-id="${escapeHtml(
+            p.id
+          )}" title="Xoá mềm">
+             <i class="bi bi-eraser"></i>
+           </button>`
+        : "";
+
+      const restoreBtn = p.isDeleted
+        ? `<button class="btn btn-sm btn-outline-success" data-action="restore-post" data-id="${escapeHtml(
+            p.id
+          )}" title="Khôi phục">
+             <i class="bi bi-arrow-counterclockwise"></i>
+           </button>`
+        : "";
+
+      const hardDeleteBtn = `<button class="btn btn-sm btn-outline-danger" data-action="hard-delete-post" data-id="${escapeHtml(
+        p.id
+      )}" title="Xoá cứng (xoá luôn cả comments)">
+          <i class="bi bi-trash3"></i>
+        </button>`;
+
       return `
         <tr class="${rowClass}">
           <td>${escapeHtml(p.id)}</td>
           <td>${escapeHtml(p.title)}</td>
           <td>${deletedBadge}</td>
           <td class="text-end">
-            <button class="btn btn-sm btn-outline-primary me-1" data-action="edit-post" data-id="${escapeHtml(
+            <div class="btn-group btn-group-sm" role="group">
+              <button class="btn btn-outline-primary" data-action="edit-post" data-id="${escapeHtml(p.id)}" title="Sửa bài viết">
+                <i class="bi bi-pencil-square"></i>
+              </button>
+              ${softDeleteBtn}
+              ${restoreBtn}
+              ${hardDeleteBtn}
+            </div>
+            <button class="btn btn-sm btn-outline-dark ms-1" data-action="manage-comments" data-id="${escapeHtml(
               p.id
-            )}">
-              <i class="bi bi-pencil-square"></i>
-            </button>
-            <button class="btn btn-sm btn-outline-${p.isDeleted ? "secondary" : "danger"} me-1" data-action="toggle-delete-post" data-id="${escapeHtml(
-              p.id
-            )}">
-              ${p.isDeleted ? '<i class="bi bi-arrow-counterclockwise"></i>' : '<i class="bi bi-trash"></i>'}
-            </button>
-            <button class="btn btn-sm btn-outline-dark" data-action="manage-comments" data-id="${escapeHtml(p.id)}">
+            )}" title="Quản lý comment">
               <i class="bi bi-chat-dots"></i>
             </button>
           </td>
@@ -93,8 +115,12 @@ function renderPosts() {
 
     if (action === "edit-post") {
       btn.addEventListener("click", () => fillPostForm(id));
-    } else if (action === "toggle-delete-post") {
-      btn.addEventListener("click", () => toggleSoftDeletePost(id));
+    } else if (action === "soft-delete-post") {
+      btn.addEventListener("click", () => softDeletePost(id));
+    } else if (action === "restore-post") {
+      btn.addEventListener("click", () => restorePost(id));
+    } else if (action === "hard-delete-post") {
+      btn.addEventListener("click", () => hardDeletePost(id));
     } else if (action === "manage-comments") {
       btn.addEventListener("click", () => openCommentModal(id));
     }
@@ -116,10 +142,39 @@ function resetPostForm() {
   document.getElementById("postContentInput").value = "";
 }
 
-function toggleSoftDeletePost(id) {
+function softDeletePost(id) {
   const idx = posts.findIndex((p) => p.id === id);
   if (idx === -1) return;
-  posts[idx].isDeleted = !posts[idx].isDeleted;
+  if (posts[idx].isDeleted) return;
+  posts[idx].isDeleted = true;
+  saveToStorage();
+  renderPosts();
+}
+
+function restorePost(id) {
+  const idx = posts.findIndex((p) => p.id === id);
+  if (idx === -1) return;
+  if (!posts[idx].isDeleted) return;
+  posts[idx].isDeleted = false;
+  saveToStorage();
+  renderPosts();
+}
+
+function hardDeletePost(id) {
+  const idx = posts.findIndex((p) => p.id === id);
+  if (idx === -1) return;
+
+  // Xoá luôn comments thuộc post này
+  posts.splice(idx, 1);
+  comments = comments.filter((c) => c.postId !== id);
+
+  if (currentCommentPostId === id) {
+    currentCommentPostId = null;
+    const modalEl = document.getElementById("commentModal");
+    const modal = bootstrap.Modal.getInstance(modalEl);
+    if (modal) modal.hide();
+  }
+
   saveToStorage();
   renderPosts();
 }
